@@ -14,7 +14,9 @@ use crate::{
     error::{Result, ReturnCode, Status},
     libarchive::{
         archive_filter_bytes, archive_read_free, archive_read_new, archive_read_next_header,
-        archive_read_open, archive_read_support_filter_all, archive_read_support_format_all,
+        archive_read_open, archive_read_open1, archive_read_set_callback_data,
+        archive_read_set_read_callback, archive_read_set_seek_callback,
+        archive_read_support_filter_all, archive_read_support_format_all,
     },
     locale::Utf8LocaleGuard,
 };
@@ -40,7 +42,7 @@ where
 }
 
 struct State<R: Read + Seek> {
-    reader: R,
+    source: R,
     buffer: Vec<u8>,
 }
 
@@ -61,7 +63,7 @@ where
         source.rewind().unwrap();
 
         let state = NonNull::new(Box::into_raw(Box::new(State {
-            reader: source,
+            source,
             // Allocate a fixed size buffer so we don't read the whole stream into memory
             buffer: vec![0; 64 << 10],
         })))
@@ -73,24 +75,21 @@ where
             len,
         });
 
-        // SAFETY: `handle` is valid per the type invariants.
-        unsafe {
-            archive_read_support_filter_all(handle).check_from_ptr(handle)?;
-            archive_read_support_format_all(handle).check_from_ptr(handle)?;
-        };
-
         // SAFETY: `handle` is valid per the type invariants. The pointer to `state` will be valid for
         // the lifetime of `Archive`, as it only deallocated when `Archive` is dropped.
         unsafe {
-            archive_read_open(
-                handle,
-                state.as_ptr().cast(),
-                None,
-                Some(callback::read::<R>),
-                None,
-            )
+            archive_read_support_filter_all(handle).check_from_ptr(handle)?;
+            archive_read_support_format_all(handle).check_from_ptr(handle)?;
+
+            archive_read_set_read_callback(handle, Some(callback::read::<R>))
+                .check_from_ptr(handle)?;
+            archive_read_set_seek_callback(handle, Some(callback::seek::<R>))
+                .check_from_ptr(handle)?;
+
+            archive_read_set_callback_data(handle, state.as_ptr().cast()).check_from_ptr(handle)?;
+
+            archive_read_open1(handle).check_from_ptr(handle)?;
         }
-        .check_from_ptr(handle)?;
 
         archive
     }
