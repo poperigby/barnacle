@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["barnacle-archive",
+members = [
     "barnacle-cli",
     "barnacle-gui", "barnacle-l10n",
     "barnacle-lib",

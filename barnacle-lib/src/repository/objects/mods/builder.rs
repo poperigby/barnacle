@@ -3,7 +3,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use compress_tools::{Ownership, list_archive_files, uncompress_archive};
 use fs_more::directory::{
     DirectoryCopyOptions, DirectoryCopyWithProgressOptions, DirectoryMoveOptions,
     DirectoryMoveWithProgressOptions, SymlinkBehaviour, copy_directory,
